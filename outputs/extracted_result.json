@@ -1,16 +1,1 @@
-{
-  "title": "Revanth's Work and Interview Challenges",
-  "summary": "Revanth is facing time constraints due to multiple responsibilities, including work, an upcoming interview, and completing a course.",
-  "key_points": [
-    "Revanth has a lot of work to do.",
-    "Revanth needs to give an interview.",
-    "Revanth has to complete a course."
-  ],
-  "action_items": [],
-  "priority": "High",
-  "tags": [
-    "work",
-    "interview",
-    "course"
-  ]
-}
+{"title":"Input Needs More Team Context","summary":"Please provide meeting notes, standup updates, project updates, or team discussion text so the extractor can identify meaningful insights and action items.","key_points":["This extractor is designed for meeting notes, team updates, and project discussions.","Short or non-work text does not provide enough context for useful extraction."],"action_items":[],"priority":"Low","tags":["input-guidance"]}

@@ -11,7 +11,15 @@ from pydantic import ValidationError
 
 from .prompts import SYSTEM_PROMPT, build_user_prompt
 from .schemas import ExtractionResult
-from .utils import build_fallback_result, clean_input_text, parse_model_json, save_extraction_result
+from .utils import (
+    build_fallback_result,
+    clean_input_text,
+    format_previous_context,
+    parse_model_json,
+    retrieve_relevant_records,
+    save_extraction_result,
+    store_record_embedding,
+)
 
 
 def load_environment() -> None:
@@ -44,6 +52,47 @@ def _save_and_return_fallback(raw_text: str, reason: str) -> ExtractionResult:
     return fallback_result
 
 
+def _build_input_guidance_result(raw_text: str) -> ExtractionResult:
+    """Return a clear guidance result for non-meeting or too-short input."""
+    result = ExtractionResult(
+        title="Input Needs More Team Context",
+        summary="Please provide meeting notes, standup updates, project updates, or team discussion text so the extractor can identify meaningful insights and action items.",
+        key_points=[
+            "This extractor is designed for meeting notes, team updates, and project discussions.",
+            "Short or non-work text does not provide enough context for useful extraction.",
+        ],
+        action_items=[],
+        priority="Low",
+        tags=["input-guidance"],
+    )
+    save_extraction_result(result)
+    return result
+
+
+def _is_relevant_team_update(text: str) -> bool:
+    """Apply a lightweight rule-based guard for team and meeting text."""
+    lowered_text = text.lower()
+    keywords = (
+        "meeting",
+        "standup",
+        "update",
+        "team",
+        "project",
+        "task",
+        "action item",
+        "blocked",
+        "deadline",
+        "owner",
+        "follow up",
+        "discussion",
+        "notes",
+        "status",
+        "client",
+        "sprint",
+    )
+    return len(lowered_text) >= 40 and any(keyword in lowered_text for keyword in keywords)
+
+
 def extract_structured_insights(raw_text: str) -> ExtractionResult:
     """Extract validated structured insights from raw text.
 
@@ -55,10 +104,28 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
 
     if not cleaned_text:
         return _save_and_return_fallback(raw_text, "Input text was empty after cleaning.")
+    if not _is_relevant_team_update(cleaned_text):
+        _debug_log("input_guard", "Input did not look like meeting notes or a team update.")
+        return _build_input_guidance_result(cleaned_text)
 
     api_key = get_openai_api_key()
     if not api_key:
         return _save_and_return_fallback(cleaned_text, "OPENAI_API_KEY is missing.")
+
+    previous_records = retrieve_relevant_records(cleaned_text, k=3)
+    _debug_log("retrieved_relevant_records_count", len(previous_records))
+    previous_context = format_previous_context(previous_records)
+    prompt_text = build_user_prompt(
+        "\n".join(
+            [
+                "Current Input:",
+                cleaned_text,
+                "",
+                "Previous Relevant Context:",
+                previous_context,
+            ]
+        )
+    )
 
     client = OpenAI(api_key=api_key)
 
@@ -67,7 +134,7 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_user_prompt(cleaned_text)},
+                {"role": "user", "content": prompt_text},
             ],
             response_format=ExtractionResult,
         )
@@ -79,6 +146,7 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
         if parsed_result is not None:
             _debug_log("parsed_json_result", parsed_result.model_dump())
             save_extraction_result(parsed_result)
+            store_record_embedding(parsed_result)
             return parsed_result
 
         parsed_data = parse_model_json(response_text)
@@ -92,6 +160,7 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
 
         result = ExtractionResult.model_validate(parsed_data)
         save_extraction_result(result)
+        store_record_embedding(result)
         return result
     except ValidationError as error:
         _debug_log("validation_error", error)

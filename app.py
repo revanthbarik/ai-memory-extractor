@@ -31,6 +31,7 @@ def get_sample_text() -> str:
 def load_sample_into_input() -> None:
     """Populate the input box with the demo sample."""
     st.session_state.input_text = get_sample_text()
+    st.session_state.show_input_guard = False
 
 
 def load_uploaded_text(uploaded_file: st.runtime.uploaded_file_manager.UploadedFile | None) -> str:
@@ -51,6 +52,12 @@ def load_uploaded_file_into_input() -> None:
 
     if uploaded_text:
         st.session_state.input_text = uploaded_text
+        st.session_state.show_input_guard = False
+
+
+def clear_input_guard_message() -> None:
+    """Hide the input guard warning when the user edits the input."""
+    st.session_state.show_input_guard = False
 
 
 def get_priority_class(priority: str) -> str:
@@ -164,6 +171,64 @@ def render_styles() -> None:
                 font-size: 0.94rem;
                 line-height: 1.65;
                 margin: 0.45rem 0 0 0;
+            }
+
+            .guidance-card {
+                background: rgba(15, 23, 42, 0.58);
+                border: 1px solid rgba(148, 163, 184, 0.14);
+                border-radius: 18px;
+                padding: 0.95rem 1rem;
+                margin-bottom: 0.85rem;
+            }
+
+            .guidance-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.75rem;
+                margin-top: 0.75rem;
+            }
+
+            .guidance-block {
+                background: rgba(2, 8, 23, 0.22);
+                border: 1px solid rgba(148, 163, 184, 0.12);
+                border-radius: 14px;
+                padding: 0.8rem;
+            }
+
+            .guidance-title {
+                font-size: 0.82rem;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                margin-bottom: 0.55rem;
+            }
+
+            .guidance-title.valid {
+                color: #7dd3fc;
+            }
+
+            .guidance-title.invalid {
+                color: #fda4af;
+            }
+
+            .guidance-list {
+                margin: 0;
+                padding-left: 1rem;
+                color: #cbd5e1;
+                line-height: 1.55;
+            }
+
+            .guard-message {
+                background: rgba(120, 53, 15, 0.22);
+                border: 1px solid rgba(251, 146, 60, 0.28);
+                border-radius: 16px;
+                padding: 0.85rem 0.95rem;
+                margin-bottom: 0.85rem;
+                color: #fed7aa;
+            }
+
+            .guard-message strong {
+                color: #fff7ed;
             }
 
             .result-title {
@@ -342,7 +407,7 @@ def render_header() -> None:
             <div class="eyebrow">GenAI Productivity Tool</div>
             <h1 class="hero-title">AI Memory Extractor</h1>
             <p class="hero-subtitle">
-                Convert unstructured text into structured, actionable insights
+                Turn meeting notes, standups, project discussions, and team status updates into structured, actionable insights
             </p>
         </div>
         """,
@@ -358,6 +423,52 @@ def render_section_intro(label: str, title: str, copy: str) -> None:
             <div class="section-label">{label}</div>
             <h3 class="section-intro-title">{title}</h3>
             <p class="section-intro-copy">{copy}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_input_guidance() -> None:
+    """Show compact guidance for the expected meeting-notes input format."""
+    st.markdown(
+        """
+        <div class="guidance-card">
+            <div class="section-label">Accepted Input</div>
+            <p class="section-intro-copy" style="margin-top: 0;">
+                Best results come from meeting notes, standups, project updates, and short team discussion summaries.
+            </p>
+            <div class="guidance-grid">
+                <div class="guidance-block">
+                    <div class="guidance-title valid">Valid Examples</div>
+                    <ul class="guidance-list">
+                        <li>Standup notes with blockers, owners, and deadlines</li>
+                        <li>Project update with follow-ups and assigned tasks</li>
+                        <li>Team discussion summary from a client meeting</li>
+                    </ul>
+                </div>
+                <div class="guidance-block">
+                    <div class="guidance-title invalid">Not Ideal</div>
+                    <ul class="guidance-list">
+                        <li>Personal reminders with no team context</li>
+                        <li>General knowledge questions or unrelated chat</li>
+                        <li>Very short text without tasks or updates</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_input_guard_message() -> None:
+    """Show a clear UI message when the input fails the meeting-notes guard."""
+    st.markdown(
+        """
+        <div class="guard-message">
+            <strong>This input needs more team context.</strong><br>
+            Provide meeting notes, standup updates, project updates, or team discussion text with tasks, status changes, blockers, owners, or follow-ups.
         </div>
         """,
         unsafe_allow_html=True,
@@ -447,15 +558,18 @@ def main() -> None:
         st.session_state.result = None
     if "show_error" not in st.session_state:
         st.session_state.show_error = False
+    if "show_input_guard" not in st.session_state:
+        st.session_state.show_input_guard = False
 
     left_column, right_column = st.columns([1.02, 0.98], gap="large")
 
     with left_column:
         render_section_intro(
-            "Input Workspace",
-            "Capture raw context",
-            "Paste notes, upload a .txt file, or load the sample to turn messy text into structured insights.",
+            "Meeting Notes Input",
+            "Add team updates and discussion notes",
+            "Paste meeting notes, standup summaries, or project updates to extract follow-ups, blockers, and action items.",
         )
+        render_input_guidance()
 
         st.file_uploader(
             "Upload text file",
@@ -468,9 +582,13 @@ def main() -> None:
         st.text_area(
             "Paste raw text",
             key="input_text",
-            placeholder="Paste meeting notes, email threads, support logs, project updates, or other messy text here...",
+            placeholder="Paste meeting notes, standup updates, project discussions, or task/status updates here...",
             label_visibility="visible",
+            on_change=clear_input_guard_message,
         )
+
+        if st.session_state.show_input_guard:
+            render_input_guard_message()
 
         action_col, sample_col = st.columns(2)
         with sample_col:
@@ -486,12 +604,16 @@ def main() -> None:
 
                 if not cleaned_input:
                     st.session_state.show_error = True
+                    st.session_state.show_input_guard = False
                     st.session_state.result = None
                 else:
                     st.session_state.show_error = False
                     with st.spinner("Extracting structured insights..."):
                         result = extract_structured_insights(cleaned_input)
                     st.session_state.result = result.model_dump()
+                    st.session_state.show_input_guard = (
+                        st.session_state.result.get("tags") == ["input-guidance"]
+                    )
 
         if st.session_state.show_error:
             st.warning("Add some input text or upload a .txt file before running extraction.")
@@ -500,8 +622,8 @@ def main() -> None:
         if st.session_state.result is None:
             render_section_intro(
                 "Structured Output",
-                "Review extracted insights",
-                "Your structured summary, key points, action items, priority, and tags will appear here.",
+                "Review meeting insights",
+                "Your structured summary, key points, action items, priority, and tags will appear here for meeting notes and team updates.",
             )
             st.markdown(
                 """
@@ -509,7 +631,7 @@ def main() -> None:
                     <div>
                         <h3 style="margin: 0 0 0.8rem 0; color: #f8fbff;">Insights will appear here</h3>
                         <p style="margin: 0;">
-                            Paste text, upload a .txt file, or load the sample to generate a polished structured summary.
+                            Paste meeting notes, upload a team update, or load the sample to generate a polished structured summary.
                         </p>
                     </div>
                 </div>
@@ -519,17 +641,32 @@ def main() -> None:
         else:
             render_section_intro(
                 "Structured Output",
-                "Review extracted insights",
+                "Review meeting insights",
                 "Your extracted result is organized into concise cards for fast scanning and easy download.",
             )
-            render_output(st.session_state.result)
-            st.download_button(
-                "Download JSON",
-                data=json.dumps(st.session_state.result, indent=2),
-                file_name="extracted_result.json",
-                mime="application/json",
-                use_container_width=True,
-            )
+            if st.session_state.result.get("tags") == ["input-guidance"]:
+                st.markdown(
+                    """
+                    <div class="empty-card">
+                        <div>
+                            <h3 style="margin: 0 0 0.8rem 0; color: #f8fbff;">Waiting for meeting-focused input</h3>
+                            <p style="margin: 0;">
+                                Use the guidance on the left and submit meeting notes, standup updates, project discussions, or team status text.
+                            </p>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            else:
+                render_output(st.session_state.result)
+                st.download_button(
+                    "Download JSON",
+                    data=json.dumps(st.session_state.result, indent=2),
+                    file_name="extracted_result.json",
+                    mime="application/json",
+                    use_container_width=True,
+                )
 
 
 if __name__ == "__main__":
