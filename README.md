@@ -30,6 +30,10 @@ This project solves that by converting raw notes into structured memory that can
 
 ---
 
+## video demo:
+https://drive.google.com/file/d/18YXF6YWswjjEPttyX79pZj46Xbaue_-n/view?usp=sharing
+
+
 ## Features
 
 - Extracts structured memory from raw meeting notes
