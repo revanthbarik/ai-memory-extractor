@@ -1,5 +1,131 @@
 [
   {
+    "title": "Removal of Parent Occupation Column",
+    "summary": "The team decided to remove the parent occupation column from the student performance prediction model due to inconsistencies.",
+    "key_points": [
+      "Parent occupation column will be removed due to inconsistencies.",
+      "The project's priority is high because of an upcoming presentation next week."
+    ],
+    "action_items": [],
+    "priority": "High",
+    "tags": [
+      "student performance",
+      "prediction model",
+      "data cleaning",
+      "high priority",
+      "presentation"
+    ],
+    "id": "ac0e5467-d4f2-496b-9281-8a8e875fda9e",
+    "created_at": "2026-05-26T12:07:50.979003+00:00",
+    "updated_at": "2026-05-26T12:07:50.979003+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Research Group Update on Student Performance Model",
+    "summary": "The team reviewed the student performance prediction model. Priya identified missing values in attendance data, Karan will clean that data, Meera will compare model results, and Revanth will update the Streamlit dashboard. The parent occupation column will be removed due to inconsistencies. The project's priority is high because of an upcoming presentation next week.",
+    "key_points": [
+      "Team reviewed the first version of the student performance prediction model",
+      "Priya found missing values in the attendance percentage column",
+      "Karan is responsible for cleaning the attendance data by Wednesday",
+      "Meera will compare Linear Regression and Random Forest results",
+      "Revanth will update the Streamlit dashboard for prediction confidence",
+      "The parent occupation column will be removed due to inconsistencies",
+      "High priority due to project presentation next week"
+    ],
+    "action_items": [
+      "Karan to clean the missing attendance data by Wednesday",
+      "Meera to compare model results and share the accuracy report",
+      "Revanth to update the Streamlit dashboard"
+    ],
+    "priority": "High",
+    "tags": [
+      "student performance",
+      "prediction model",
+      "data cleaning",
+      "high priority",
+      "presentation"
+    ],
+    "id": "3494c00c-d74d-4af1-a822-b58e4cd391e3",
+    "created_at": "2026-05-26T12:06:52.750996+00:00",
+    "updated_at": "2026-05-26T12:06:52.750996+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Upload Limit Decision Context",
+    "summary": "The team chose not to increase the upload limit due to potential storage cost impact, despite client reports of upload failures for PDFs over 5 MB.",
+    "key_points": [
+      "Client reported upload failures for PDFs larger than 5 MB",
+      "Decision not to increase upload limit is based on storage cost concerns",
+      "Current priority is medium due to limited user impact"
+    ],
+    "action_items": [],
+    "priority": "Medium",
+    "tags": [
+      "client",
+      "invoice",
+      "upload",
+      "bug"
+    ],
+    "id": "fd8fc0f4-8eec-453e-bee9-faaae99715b4",
+    "created_at": "2026-05-26T11:56:12.719288+00:00",
+    "updated_at": "2026-05-26T11:56:12.719288+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Decision on Upload Limit",
+    "summary": "The team decided not to increase the upload limit to avoid potential storage cost impacts.",
+    "key_points": [
+      "Current decision is not to increase the upload limit due to potential storage cost impact.",
+      "Client reported invoice upload feature failure for PDFs larger than 5 MB.",
+      "Priority is medium as it affects only a few users but needs resolution before next release."
+    ],
+    "action_items": [],
+    "priority": "Medium",
+    "tags": [
+      "client",
+      "invoice",
+      "upload",
+      "bug"
+    ],
+    "id": "c213a6f5-8a25-4922-9a77-eec9fa1897bb",
+    "created_at": "2026-05-26T11:56:10.572710+00:00",
+    "updated_at": "2026-05-26T11:56:10.572710+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Client Call Notes on Invoice Upload Failure",
+    "summary": "The client reported issues with the invoice upload feature failing for PDF files over 5 MB. Action items have been assigned to Aarav, Nisha, and Revanth, with a medium priority due to limited user impact.",
+    "key_points": [
+      "Client reported invoice upload feature failure for PDFs larger than 5 MB.",
+      "Aarav will check file validation logic by tomorrow evening.",
+      "Nisha will update the user error message regarding file size limits.",
+      "Revanth will retest the upload flow after the fix is merged.",
+      "Current decision is not to increase the upload limit due to potential storage cost impact.",
+      "Priority is medium as it affects only a few users but needs resolution before next release."
+    ],
+    "action_items": [
+      "Aarav to check file validation logic by tomorrow evening.",
+      "Nisha to update error message for users.",
+      "Revanth to test upload flow after the fix is merged."
+    ],
+    "priority": "Medium",
+    "tags": [
+      "client",
+      "invoice",
+      "upload",
+      "bug"
+    ],
+    "id": "9a5fe7c6-671a-4e27-8e88-78dd548929ec",
+    "created_at": "2026-05-26T11:51:56.966893+00:00",
+    "updated_at": "2026-05-26T11:51:56.966893+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
     "title": "Urgent Client Notification About API Delays",
     "summary": "Backend API delays require proactive communication with the client, marked as urgent.",
     "key_points": [
