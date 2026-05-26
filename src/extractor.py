@@ -12,9 +12,9 @@ from pydantic import ValidationError
 from .prompts import SYSTEM_PROMPT, build_user_prompt
 from .schemas import ExtractionResult
 from .utils import (
+    build_context_block,
     build_fallback_result,
     clean_input_text,
-    format_previous_context,
     parse_model_json,
     retrieve_relevant_records,
     save_extraction_result,
@@ -47,14 +47,12 @@ def _debug_log(label: str, value: object) -> None:
 def _save_and_return_fallback(raw_text: str, reason: str) -> ExtractionResult:
     """Save a fallback result and log why it was used."""
     _debug_log("fallback_triggered", reason)
-    fallback_result = build_fallback_result(raw_text)
-    save_extraction_result(fallback_result)
-    return fallback_result
+    return build_fallback_result(raw_text)
 
 
 def _build_input_guidance_result(raw_text: str) -> ExtractionResult:
     """Return a clear guidance result for non-meeting or too-short input."""
-    result = ExtractionResult(
+    return ExtractionResult(
         title="Input Needs More Team Context",
         summary="Please provide meeting notes, standup updates, project updates, or team discussion text so the extractor can identify meaningful insights and action items.",
         key_points=[
@@ -65,8 +63,6 @@ def _build_input_guidance_result(raw_text: str) -> ExtractionResult:
         priority="Low",
         tags=["input-guidance"],
     )
-    save_extraction_result(result)
-    return result
 
 
 def _is_relevant_team_update(text: str) -> bool:
@@ -93,7 +89,11 @@ def _is_relevant_team_update(text: str) -> bool:
     return len(lowered_text) >= 40 and any(keyword in lowered_text for keyword in keywords)
 
 
-def extract_structured_insights(raw_text: str) -> ExtractionResult:
+def extract_structured_insights(
+    raw_text: str,
+    source_type: str = "manual",
+    memory_type: str = "meeting",
+) -> ExtractionResult:
     """Extract validated structured insights from raw text.
 
     If the API call, JSON parsing, or schema validation fails, this function
@@ -114,7 +114,7 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
 
     previous_records = retrieve_relevant_records(cleaned_text, k=3)
     _debug_log("retrieved_relevant_records_count", len(previous_records))
-    previous_context = format_previous_context(previous_records)
+    previous_context = build_context_block(previous_records)
     prompt_text = build_user_prompt(
         "\n".join(
             [
@@ -145,8 +145,12 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
         parsed_result = message.parsed
         if parsed_result is not None:
             _debug_log("parsed_json_result", parsed_result.model_dump())
-            save_extraction_result(parsed_result)
-            store_record_embedding(parsed_result)
+            saved_memory = save_extraction_result(
+                parsed_result,
+                source_type=source_type,
+                memory_type=memory_type,
+            )
+            store_record_embedding(saved_memory)
             return parsed_result
 
         parsed_data = parse_model_json(response_text)
@@ -159,8 +163,12 @@ def extract_structured_insights(raw_text: str) -> ExtractionResult:
             )
 
         result = ExtractionResult.model_validate(parsed_data)
-        save_extraction_result(result)
-        store_record_embedding(result)
+        saved_memory = save_extraction_result(
+            result,
+            source_type=source_type,
+            memory_type=memory_type,
+        )
+        store_record_embedding(saved_memory)
         return result
     except ValidationError as error:
         _debug_log("validation_error", error)

@@ -13,6 +13,7 @@ Use that retrieved context when the current input is vague, referential, incompl
 When supported, infer likely task references from the retrieved context instead of ignoring it.
 Do not ignore relevant retrieved context.
 Stay grounded in either the current input or the retrieved context, and do not invent details beyond them.
+Use the context only if relevant. Do not copy blindly. Ignore it if it is unrelated to the current input.
 
 Return JSON only.
 Do not include markdown, explanations, or extra text before or after the JSON.

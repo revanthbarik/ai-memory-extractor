@@ -6,32 +6,42 @@ import json
 
 import streamlit as st
 
-from src import sample_data as sample_data_module
 from src.extractor import extract_structured_insights
+from src.schemas import RetrievalFilters
+from src.utils import (
+    delete_memory,
+    export_memories_json,
+    get_memory_filter_options,
+    list_action_tasks,
+    retrieve_relevant_records,
+    search_memories,
+    update_memory,
+    update_task_status,
+)
 
 
-DEFAULT_SAMPLE_TEXT = """
-Team sync notes from Monday:
-
-The customer onboarding rollout is behind schedule because the final approval from legal has not come through yet.
-Sales wants the updated onboarding deck by Thursday for a high-stakes client demo.
-Support has also reported a growing number of tickets related to account setup confusion.
-
-We should finalize the revised onboarding flow, get legal review completed, and prepare a cleaner handoff guide for the support team.
-Priya will follow up with legal this afternoon, and Jordan will update the deck before end of day Wednesday.
-This is important because delays could impact the upcoming enterprise pilot and create additional churn risk.
-""".strip()
-
-
-def get_sample_text() -> str:
-    """Return sample text from the sample module when available."""
-    return getattr(sample_data_module, "SAMPLE_TEXT", DEFAULT_SAMPLE_TEXT)
-
-
-def load_sample_into_input() -> None:
-    """Populate the input box with the demo sample."""
-    st.session_state.input_text = get_sample_text()
-    st.session_state.show_input_guard = False
+USE_CASE_OPTIONS = {
+    "Standup blockers and owners": {
+        "helper": "Best for daily updates with blockers, owners, and next steps.",
+        "memory_type": "meeting",
+    },
+    "Project update with tasks": {
+        "helper": "Use milestone updates, risks, assignments, and delivery follow-ups.",
+        "memory_type": "task",
+    },
+    "Client/team discussion": {
+        "helper": "Capture discussion summaries, client asks, decisions, and action items.",
+        "memory_type": "decision",
+    },
+    "General notes": {
+        "helper": "Use work-related notes that still contain useful status or action context.",
+        "memory_type": "note",
+    },
+    "Short/unrelated text": {
+        "helper": "This is useful for testing the guard, but it usually will not extract meaningful memory.",
+        "memory_type": "general",
+    },
+}
 
 
 def load_uploaded_text(uploaded_file: st.runtime.uploaded_file_manager.UploadedFile | None) -> str:
@@ -53,11 +63,13 @@ def load_uploaded_file_into_input() -> None:
     if uploaded_text:
         st.session_state.input_text = uploaded_text
         st.session_state.show_input_guard = False
+        st.session_state.show_error = False
 
 
-def clear_input_guard_message() -> None:
-    """Hide the input guard warning when the user edits the input."""
+def clear_messages() -> None:
+    """Hide submission warnings when the user edits the input."""
     st.session_state.show_input_guard = False
+    st.session_state.show_error = False
 
 
 def get_priority_class(priority: str) -> str:
@@ -71,256 +83,182 @@ def get_priority_class(priority: str) -> str:
 
 
 def render_styles() -> None:
-    """Inject custom styling for a premium dark interface."""
+    """Inject clean dark styling for the app."""
     st.markdown(
         """
         <style>
             .stApp {
                 background:
-                    radial-gradient(circle at top left, rgba(59, 130, 246, 0.10), transparent 26%),
-                    radial-gradient(circle at top right, rgba(249, 115, 22, 0.08), transparent 20%),
+                    radial-gradient(circle at top left, rgba(59, 130, 246, 0.08), transparent 24%),
                     linear-gradient(180deg, #0b1020 0%, #0f172a 100%);
                 color: #e5eefb;
             }
 
             .block-container {
-                max-width: 1240px;
-                padding-top: 1.8rem;
+                max-width: 980px;
+                padding-top: 1.7rem;
                 padding-bottom: 2rem;
             }
 
             .hero-card,
+            .panel-card,
             .result-card,
-            .empty-card,
-            .section-intro {
-                background: rgba(15, 23, 42, 0.82);
+            .memory-card {
+                background: rgba(15, 23, 42, 0.84);
                 border: 1px solid rgba(148, 163, 184, 0.16);
-                border-radius: 24px;
-                box-shadow: 0 24px 80px rgba(2, 8, 23, 0.34);
-                backdrop-filter: blur(14px);
+                border-radius: 22px;
+                box-shadow: 0 20px 70px rgba(2, 8, 23, 0.28);
+                backdrop-filter: blur(12px);
             }
 
             .hero-card {
-                padding: 1.65rem 1.7rem;
-                margin-bottom: 1.4rem;
-            }
-
-            .eyebrow {
-                color: #7dd3fc;
-                font-size: 0.82rem;
-                font-weight: 700;
-                letter-spacing: 0.14em;
-                text-transform: uppercase;
-                margin-bottom: 0.6rem;
+                padding: 1.6rem 1.55rem;
+                margin-bottom: 1.15rem;
             }
 
             .hero-title {
-                font-size: 2.4rem;
-                font-weight: 800;
                 color: #f8fbff;
+                font-size: 2.25rem;
+                font-weight: 800;
                 letter-spacing: -0.04em;
                 margin: 0;
             }
 
             .hero-subtitle {
-                margin-top: 0.65rem;
                 color: #94a3b8;
-                font-size: 1.02rem;
-                line-height: 1.7;
+                font-size: 1rem;
+                line-height: 1.6;
+                margin: 0.55rem 0 0 0;
             }
 
-            .section-label {
-                font-size: 0.86rem;
-                font-weight: 700;
-                color: #7dd3fc;
-                text-transform: uppercase;
-                letter-spacing: 0.12em;
-                margin-bottom: 0.75rem;
+            .panel-card {
+                padding: 1.2rem 1.2rem 0.9rem 1.2rem;
+                margin-bottom: 1rem;
             }
 
-            .section-intro,
-            .empty-card {
-                padding: 1.15rem 1.25rem;
-                margin-bottom: 0.95rem;
-            }
-
-            .empty-card {
-                min-height: 520px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                text-align: center;
-                color: #94a3b8;
-                line-height: 1.7;
-            }
-
-            .result-card {
-                padding: 1.25rem 1.3rem;
-                margin-bottom: 0.95rem;
-            }
-
-            .section-intro-title {
+            .section-title {
                 color: #f8fbff;
                 font-size: 1.06rem;
                 font-weight: 700;
-                margin: 0;
+                margin: 0 0 0.3rem 0;
             }
 
-            .section-intro-copy {
+            .section-copy {
                 color: #94a3b8;
-                font-size: 0.94rem;
-                line-height: 1.65;
-                margin: 0.45rem 0 0 0;
+                font-size: 0.92rem;
+                line-height: 1.6;
+                margin: 0 0 0.95rem 0;
             }
 
-            .guidance-card {
-                background: rgba(15, 23, 42, 0.58);
-                border: 1px solid rgba(148, 163, 184, 0.14);
-                border-radius: 18px;
-                padding: 0.95rem 1rem;
-                margin-bottom: 0.85rem;
-            }
-
-            .guidance-grid {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 0.75rem;
-                margin-top: 0.75rem;
-            }
-
-            .guidance-block {
-                background: rgba(2, 8, 23, 0.22);
-                border: 1px solid rgba(148, 163, 184, 0.12);
-                border-radius: 14px;
-                padding: 0.8rem;
-            }
-
-            .guidance-title {
-                font-size: 0.82rem;
-                font-weight: 700;
-                letter-spacing: 0.08em;
-                text-transform: uppercase;
-                margin-bottom: 0.55rem;
-            }
-
-            .guidance-title.valid {
-                color: #7dd3fc;
-            }
-
-            .guidance-title.invalid {
-                color: #fda4af;
-            }
-
-            .guidance-list {
-                margin: 0;
-                padding-left: 1rem;
+            .helper-text {
                 color: #cbd5e1;
+                font-size: 0.9rem;
                 line-height: 1.55;
+                margin: 0.3rem 0 0 0;
             }
 
-            .guard-message {
-                background: rgba(120, 53, 15, 0.22);
-                border: 1px solid rgba(251, 146, 60, 0.28);
-                border-radius: 16px;
-                padding: 0.85rem 0.95rem;
+            .result-card,
+            .memory-card {
+                padding: 1.1rem 1.15rem;
                 margin-bottom: 0.85rem;
-                color: #fed7aa;
-            }
-
-            .guard-message strong {
-                color: #fff7ed;
             }
 
             .result-title {
-                font-size: 1.7rem;
+                font-size: 1.5rem;
                 font-weight: 800;
                 line-height: 1.3;
                 color: #f8fbff;
-                margin: 0 0 0.65rem 0;
-            }
-
-            .result-summary {
-                color: #cbd5e1;
-                font-size: 1rem;
-                line-height: 1.75;
                 margin: 0;
             }
 
-            .card-heading {
-                color: #f8fbff;
+            .result-summary,
+            .memory-summary {
+                color: #cbd5e1;
+                line-height: 1.7;
+                margin: 0;
+            }
+
+            .label {
+                color: #7dd3fc;
+                font-size: 0.78rem;
                 font-weight: 700;
-                font-size: 1.02rem;
-                margin-bottom: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 0.12em;
+                margin-bottom: 0.6rem;
+            }
+
+            .subheading {
+                color: #f8fbff;
+                font-size: 1rem;
+                font-weight: 700;
+                margin-bottom: 0.65rem;
             }
 
             .bullet-list {
                 margin: 0;
-                padding-left: 1.2rem;
+                padding-left: 1.15rem;
                 color: #dbe7f5;
                 line-height: 1.7;
             }
 
             .bullet-list li {
-                margin-bottom: 0.45rem;
-            }
-
-            .muted-text {
-                color: #94a3b8;
-                margin: 0;
-                line-height: 1.7;
+                margin-bottom: 0.35rem;
             }
 
             .badge-row {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 0.7rem;
+                gap: 0.55rem;
                 align-items: center;
             }
 
-            .priority-badge {
+            .priority-badge,
+            .tag {
                 display: inline-flex;
                 align-items: center;
                 border-radius: 999px;
-                padding: 0.5rem 0.9rem;
-                font-size: 0.9rem;
+                padding: 0.42rem 0.78rem;
+                font-size: 0.82rem;
                 font-weight: 700;
-                border: 1px solid transparent;
+                border: 1px solid rgba(148, 163, 184, 0.16);
             }
 
             .priority-low {
                 background: rgba(148, 163, 184, 0.14);
                 color: #cbd5e1;
-                border-color: rgba(148, 163, 184, 0.28);
             }
 
             .priority-medium {
                 background: rgba(59, 130, 246, 0.16);
                 color: #bfdbfe;
-                border-color: rgba(96, 165, 250, 0.34);
             }
 
             .priority-high {
                 background: rgba(249, 115, 22, 0.16);
                 color: #fdba74;
-                border-color: rgba(251, 146, 60, 0.34);
             }
 
             .priority-critical {
                 background: rgba(239, 68, 68, 0.16);
                 color: #fca5a5;
-                border-color: rgba(248, 113, 113, 0.34);
             }
 
             .tag {
-                display: inline-flex;
-                align-items: center;
-                border-radius: 999px;
-                padding: 0.45rem 0.78rem;
-                font-size: 0.82rem;
-                font-weight: 600;
-                background: rgba(30, 41, 59, 0.9);
+                background: rgba(30, 41, 59, 0.92);
                 color: #dbe7f5;
-                border: 1px solid rgba(148, 163, 184, 0.16);
+                font-weight: 600;
+            }
+
+            .score-text {
+                color: #f8fbff;
+                font-size: 0.9rem;
+                font-weight: 700;
+            }
+
+            .task-line {
+                color: #dbe7f5;
+                font-size: 0.9rem;
+                margin: 0;
             }
 
             div[data-testid="stTextArea"] textarea,
@@ -332,52 +270,26 @@ def render_styles() -> None:
             }
 
             div[data-testid="stTextArea"] textarea {
-                min-height: 360px;
+                min-height: 260px;
                 border: 1px solid rgba(148, 163, 184, 0.16);
                 padding: 1rem;
             }
 
-            div[data-testid="stFileUploader"] {
-                margin-bottom: 1rem;
-            }
-
             div[data-testid="stFileUploaderDropzone"] {
-                min-height: 8.5rem;
-                border: 1px dashed rgba(125, 211, 252, 0.34);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                padding: 1rem;
-                background:
-                    linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.62) 100%);
-            }
-
-            div[data-testid="stFileUploaderDropzone"] small,
-            div[data-testid="stFileUploaderDropzone"] span,
-            div[data-testid="stFileUploaderDropzoneInstructions"] {
-                color: #94a3b8 !important;
-            }
-
-            div[data-testid="stFileUploaderFile"] {
-                background: rgba(30, 41, 59, 0.85);
-                border: 1px solid rgba(148, 163, 184, 0.18);
-                border-radius: 14px;
-            }
-
-            div[data-testid="stMarkdownContainer"] p {
-                color: inherit;
+                min-height: 7rem;
+                border: 1px dashed rgba(125, 211, 252, 0.28);
+                background: rgba(15, 23, 42, 0.58);
             }
 
             .stButton > button,
             .stDownloadButton > button {
                 width: 100%;
                 border-radius: 14px;
-                min-height: 2.9rem;
+                min-height: 2.8rem;
                 border: 1px solid rgba(148, 163, 184, 0.18);
                 background: linear-gradient(135deg, #111827 0%, #1e293b 100%);
                 color: #f8fbff;
                 font-weight: 700;
-                box-shadow: 0 14px 34px rgba(2, 8, 23, 0.22);
             }
 
             .stButton > button[kind="primary"] {
@@ -385,13 +297,8 @@ def render_styles() -> None:
                 border: none;
             }
 
-            div[data-testid="column"] {
-                display: flex;
-                flex-direction: column;
-            }
-
-            div[data-testid="column"] > div {
-                width: 100%;
+            div[data-testid="stSidebar"] {
+                background: rgba(10, 15, 28, 0.96);
             }
         </style>
         """,
@@ -400,14 +307,13 @@ def render_styles() -> None:
 
 
 def render_header() -> None:
-    """Render the hero section at the top of the app."""
+    """Render the top-level app header."""
     st.markdown(
         """
         <div class="hero-card">
-            <div class="eyebrow">GenAI Productivity Tool</div>
             <h1 class="hero-title">AI Memory Extractor</h1>
             <p class="hero-subtitle">
-                Turn meeting notes, standups, project discussions, and team status updates into structured, actionable insights
+                Turn team updates, meeting notes, and project discussions into structured memory.
             </p>
         </div>
         """,
@@ -415,79 +321,47 @@ def render_header() -> None:
     )
 
 
-def render_section_intro(label: str, title: str, copy: str) -> None:
-    """Render a compact section intro card to anchor each column."""
-    st.markdown(
-        f"""
-        <div class="section-intro">
-            <div class="section-label">{label}</div>
-            <h3 class="section-intro-title">{title}</h3>
-            <p class="section-intro-copy">{copy}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+def render_input_panel() -> tuple[str, str]:
+    """Render the main input workflow."""
+    selected_use_case = st.selectbox(
+        "Use case",
+        options=list(USE_CASE_OPTIONS.keys()),
+        key="use_case",
+    )
+    helper_text = USE_CASE_OPTIONS[selected_use_case]["helper"]
+    st.caption(helper_text)
+
+    st.text_area(
+        "Input text",
+        key="input_text",
+        placeholder="Paste meeting notes, team updates, project discussions, or client call summaries here...",
+        on_change=clear_messages,
     )
 
-
-def render_input_guidance() -> None:
-    """Show compact guidance for the expected meeting-notes input format."""
-    st.markdown(
-        """
-        <div class="guidance-card">
-            <div class="section-label">Accepted Input</div>
-            <p class="section-intro-copy" style="margin-top: 0;">
-                Best results come from meeting notes, standups, project updates, and short team discussion summaries.
-            </p>
-            <div class="guidance-grid">
-                <div class="guidance-block">
-                    <div class="guidance-title valid">Valid Examples</div>
-                    <ul class="guidance-list">
-                        <li>Standup notes with blockers, owners, and deadlines</li>
-                        <li>Project update with follow-ups and assigned tasks</li>
-                        <li>Team discussion summary from a client meeting</li>
-                    </ul>
-                </div>
-                <div class="guidance-block">
-                    <div class="guidance-title invalid">Not Ideal</div>
-                    <ul class="guidance-list">
-                        <li>Personal reminders with no team context</li>
-                        <li>General knowledge questions or unrelated chat</li>
-                        <li>Very short text without tasks or updates</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    return selected_use_case, helper_text
 
 
-def render_input_guard_message() -> None:
-    """Show a clear UI message when the input fails the meeting-notes guard."""
-    st.markdown(
-        """
-        <div class="guard-message">
-            <strong>This input needs more team context.</strong><br>
-            Provide meeting notes, standup updates, project updates, or team discussion text with tasks, status changes, blockers, owners, or follow-ups.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def render_output(result: dict[str, object]) -> None:
-    """Render extracted insights using styled cards."""
+def render_result_cards(result: dict[str, object]) -> None:
+    """Render extracted insights as structured cards."""
     priority = str(result.get("priority", "Low"))
-    tags = result.get("tags", [])
-    key_points = result.get("key_points", [])
-    action_items = result.get("action_items", [])
+    tags = [str(tag) for tag in result.get("tags", [])]
+    key_points = [str(item) for item in result.get("key_points", [])]
+    action_items = [str(item) for item in result.get("action_items", [])]
 
     st.markdown(
         f"""
         <div class="result-card">
-            <div class="section-label">Extracted Title</div>
+            <div class="label">Title</div>
             <h2 class="result-title">{result.get("title", "Untitled")}</h2>
-            <div class="section-label" style="margin-top: 1rem;">Summary</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        f"""
+        <div class="result-card">
+            <div class="label">Summary</div>
             <p class="result-summary">{result.get("summary", "")}</p>
         </div>
         """,
@@ -497,7 +371,7 @@ def render_output(result: dict[str, object]) -> None:
     st.markdown(
         f"""
         <div class="result-card">
-            <div class="card-heading">Priority</div>
+            <div class="subheading">Priority</div>
             <div class="badge-row">
                 <span class="priority-badge {get_priority_class(priority)}">{priority}</span>
             </div>
@@ -510,8 +384,8 @@ def render_output(result: dict[str, object]) -> None:
     st.markdown(
         f"""
         <div class="result-card">
-            <div class="card-heading">Key Points</div>
-            {"<ul class='bullet-list'>" + key_points_html + "</ul>" if key_points else "<p class='muted-text'>No key points were extracted.</p>"}
+            <div class="subheading">Key Points</div>
+            {"<ul class='bullet-list'>" + key_points_html + "</ul>" if key_points else "<p class='result-summary'>No key points were extracted.</p>"}
         </div>
         """,
         unsafe_allow_html=True,
@@ -521,8 +395,8 @@ def render_output(result: dict[str, object]) -> None:
     st.markdown(
         f"""
         <div class="result-card">
-            <div class="card-heading">Action Items</div>
-            {"<ul class='bullet-list'>" + action_items_html + "</ul>" if action_items else "<p class='muted-text'>No clear action items were identified from the text.</p>"}
+            <div class="subheading">Action Items</div>
+            {"<ul class='bullet-list'>" + action_items_html + "</ul>" if action_items else "<p class='result-summary'>No clear action items were identified.</p>"}
         </div>
         """,
         unsafe_allow_html=True,
@@ -532,14 +406,259 @@ def render_output(result: dict[str, object]) -> None:
     st.markdown(
         f"""
         <div class="result-card">
-            <div class="card-heading">Tags</div>
+            <div class="subheading">Tags</div>
             <div class="badge-row">
-                {tags_html if tags else "<p class='muted-text'>No tags available.</p>"}
+                {tags_html if tags else "<p class='result-summary'>No tags available.</p>"}
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+
+def render_retrieval_cards(matches: list[dict[str, object]]) -> None:
+    """Render only the strongest retrieved memories."""
+    if not matches:
+        st.info("No strongly relevant memory found.")
+        return
+
+    st.markdown("#### Retrieved Memory")
+    for item in matches[:5]:
+        record = item.get("record", {})
+        priority = str(record.get("priority", "Low"))
+        tags = [str(tag) for tag in record.get("tags", [])][:3]
+        tags_html = "".join(f"<span class='tag'>{tag}</span>" for tag in tags)
+        st.markdown(
+            f"""
+            <div class="memory-card">
+                <div class="subheading">{record.get("title", "Untitled")}</div>
+                <p class="memory-summary">{record.get("summary", "")}</p>
+                <div class="badge-row" style="margin-top: 0.8rem;">
+                    <span class="priority-badge {get_priority_class(priority)}">{priority}</span>
+                    {tags_html}
+                    <span class="score-text">Score: {float(item.get("final_score", 0.0)):.2f}</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+def render_saved_memory_card(memory, show_delete: bool = True, key_prefix: str = "memory") -> None:
+    """Render a compact memory card in the sidebar."""
+    tags_html = "".join(f"<span class='tag'>{tag}</span>" for tag in memory.tags[:3])
+    st.markdown(
+        f"""
+        <div class="memory-card">
+            <div class="subheading">{memory.title}</div>
+            <p class="memory-summary">{memory.summary}</p>
+            <div class="badge-row" style="margin-top: 0.75rem;">
+                <span class="priority-badge {get_priority_class(memory.priority)}">{memory.priority}</span>
+                {tags_html}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("**Action Items**")
+    if not memory.action_items:
+        st.write("No action items")
+    else:
+        for item in memory.action_items:
+            task = ""
+            owner = "Unassigned"
+            status = "pending"
+
+            if isinstance(item, dict):
+                task = str(item.get("task", "")).strip()
+                owner = str(item.get("owner", "Unassigned")).strip() or "Unassigned"
+                status = str(item.get("status", "pending")).strip() or "pending"
+            else:
+                task = str(item).strip()
+
+            task = task or "Untitled task"
+            st.markdown(f"• Task: {task}")
+            st.markdown(f"&nbsp;&nbsp;Owner: {owner}")
+            st.markdown(f"&nbsp;&nbsp;Status: {status}")
+            st.write("")
+
+    tags_value = st.text_input(
+        "Tags",
+        value=", ".join(memory.tags),
+        key=f"{key_prefix}_memory_tags_{memory.id}",
+    )
+    priority_value = st.selectbox(
+        "Priority",
+        options=["Low", "Medium", "High", "Critical"],
+        index=["Low", "Medium", "High", "Critical"].index(memory.priority),
+        key=f"{key_prefix}_memory_priority_{memory.id}",
+    )
+    action_col, delete_col = st.columns(2)
+    with action_col:
+        if st.button("Save", key=f"{key_prefix}_memory_save_{memory.id}", use_container_width=True):
+            updated_tags = [tag.strip() for tag in tags_value.split(",") if tag.strip()]
+            update_memory(memory.id, tags=updated_tags, priority=priority_value)
+            st.success("Memory updated.")
+            st.rerun()
+    with delete_col:
+        if show_delete and st.button("Delete", key=f"{key_prefix}_memory_delete_{memory.id}", use_container_width=True):
+            deleted = delete_memory(memory.id)
+            if deleted:
+                st.success("Memory deleted.")
+                st.rerun()
+            else:
+                st.error("Could not delete memory. It may no longer exist in SQLite.")
+
+
+def render_sidebar() -> None:
+    """Render the sidebar workspace for storage, filters, and debug."""
+    filter_options = get_memory_filter_options()
+
+    with st.sidebar:
+        st.markdown("### Workspace")
+        st.file_uploader(
+            "Upload .txt",
+            type=["txt"],
+            key="uploaded_file",
+            on_change=load_uploaded_file_into_input,
+            help="Optional text file import.",
+        )
+
+        saved_tab, task_tab, search_tab, debug_tab = st.tabs(["Saved Memories", "Task Tracker", "Search / Filters", "Debug"])
+
+        with saved_tab:
+            memories = search_memories()
+            st.download_button(
+                "Export JSON",
+                data=export_memories_json(),
+                file_name="memory_records.json",
+                mime="application/json",
+                use_container_width=True,
+                key="sidebar_export_json",
+            )
+            if not memories:
+                st.info("No saved memories yet.")
+            else:
+                for memory in memories[:10]:
+                    with st.expander(memory.title, expanded=False):
+                        render_saved_memory_card(memory, key_prefix="sidebar_saved")
+
+        with task_tab:
+            tasks = list_action_tasks(status="All")
+            if not tasks:
+                st.info("No tasks available.")
+            for index, task in enumerate(tasks):
+                checked = st.checkbox(
+                    f"{task['task']} — {task['owner']}",
+                    value=task["status"] == "completed",
+                    key=f"task_tracker_checkbox_{task['memory_id']}_{task['id']}_{index}",
+                )
+                new_status = "completed" if checked else "open"
+                if new_status != task["status"]:
+                    update_task_status(task["id"], new_status)
+                    st.rerun()
+                st.caption(f"{task['memory_title']} • {task['priority']}")
+
+        with search_tab:
+            keyword = st.text_input(
+                "Keyword",
+                key="sidebar_search_keyword",
+                placeholder="Search memories or tasks...",
+            )
+            selected_tags = st.multiselect(
+                "Tags",
+                options=filter_options["tags"],
+                key="sidebar_filter_tags",
+            )
+            selected_priority = st.selectbox(
+                "Priority",
+                options=["All", *filter_options["priorities"]],
+                key="sidebar_filter_priority",
+            )
+            task_status = st.selectbox(
+                "Task Status",
+                options=["All", "Open", "Completed"],
+                key="sidebar_task_status",
+            )
+
+            filters = RetrievalFilters(
+                tags=selected_tags,
+                priority=None if selected_priority == "All" else selected_priority,
+            )
+
+            has_active_filter = bool(
+                keyword.strip()
+                or selected_tags
+                or selected_priority != "All"
+                or task_status != "All"
+            )
+            task_filtered_memory_ids = {
+                task["memory_id"] for task in list_action_tasks(status=task_status)
+            } if task_status != "All" else None
+
+            st.markdown("#### Matching Memories")
+            if not has_active_filter:
+                st.info("Use search or filters to find saved memories.")
+            elif keyword:
+                memory_matches = retrieve_relevant_records(
+                    keyword,
+                    k=5,
+                    filters=filters,
+                    include_scores=True,
+                )
+                if not memory_matches:
+                    st.info("No strongly relevant memory found.")
+                for item in memory_matches:
+                    record = item["record"]
+                    if task_filtered_memory_ids is not None and record.get("id") not in task_filtered_memory_ids:
+                        continue
+                    tags_html = "".join(f"<span class='tag'>{tag}</span>" for tag in record.get("tags", [])[:3])
+                    st.markdown(
+                        f"""
+                        <div class="memory-card">
+                            <div class="subheading">{record.get("title", "Untitled")}</div>
+                            <p class="memory-summary">{record.get("summary", "")}</p>
+                            <div class="badge-row" style="margin-top: 0.75rem;">
+                                <span class="priority-badge {get_priority_class(str(record.get("priority", "Low")))}">{record.get("priority", "Low")}</span>
+                                {tags_html}
+                                <span class="score-text">Score: {float(item.get("final_score", 0.0)):.2f}</span>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+            else:
+                memory_results = search_memories(filters=filters)
+                if task_filtered_memory_ids is not None:
+                    memory_results = [memory for memory in memory_results if memory.id in task_filtered_memory_ids]
+                for memory in memory_results[:8]:
+                    render_saved_memory_card(memory, show_delete=False, key_prefix="memory_search")
+
+        with debug_tab:
+            st.markdown("#### Retrieval Scores")
+            if st.session_state.retrieval_preview:
+                for index, item in enumerate(st.session_state.retrieval_preview, start=1):
+                    with st.expander(f"Match {index}", expanded=False):
+                        st.json(
+                            {
+                                "title": item["record"].get("title", "Untitled"),
+                                "final_score": round(float(item.get("final_score", 0.0)), 4),
+                                "semantic_similarity": round(float(item.get("semantic_similarity", 0.0)), 4),
+                                "keyword_score": round(float(item.get("keyword_score", 0.0)), 4),
+                                "priority_score": round(float(item.get("priority_score", 0.0)), 4),
+                                "recency_score": round(float(item.get("recency_score", 0.0)), 4),
+                            },
+                            expanded=False,
+                        )
+            else:
+                st.info("No retrieval debug data yet.")
+
+            st.markdown("#### Latest Result")
+            if st.session_state.result:
+                st.json(st.session_state.result, expanded=False)
+            else:
+                st.info("No extraction result yet.")
 
 
 def main() -> None:
@@ -550,123 +669,76 @@ def main() -> None:
         layout="wide",
     )
     render_styles()
-    render_header()
 
     if "input_text" not in st.session_state:
         st.session_state.input_text = ""
     if "result" not in st.session_state:
         st.session_state.result = None
+    if "retrieval_preview" not in st.session_state:
+        st.session_state.retrieval_preview = []
     if "show_error" not in st.session_state:
         st.session_state.show_error = False
     if "show_input_guard" not in st.session_state:
         st.session_state.show_input_guard = False
 
-    left_column, right_column = st.columns([1.02, 0.98], gap="large")
+    render_sidebar()
+    render_header()
 
-    with left_column:
-        render_section_intro(
-            "Meeting Notes Input",
-            "Add team updates and discussion notes",
-            "Paste meeting notes, standup summaries, or project updates to extract follow-ups, blockers, and action items.",
+    st.markdown("### Input")
+    selected_use_case, _ = render_input_panel()
+
+    if st.session_state.show_input_guard:
+        st.error(
+            "Please provide meeting notes, team updates, project discussions, or similar work text with meaningful context."
         )
-        render_input_guidance()
+    elif st.session_state.show_error:
+        st.error("Add some text or upload a .txt file before processing.")
 
-        st.file_uploader(
-            "Upload text file",
-            type=["txt"],
-            key="uploaded_file",
-            on_change=load_uploaded_file_into_input,
-            help="Upload a .txt file or paste content manually.",
-        )
+    if st.button("Process", key="process_button", type="primary", use_container_width=True):
+        cleaned_input = st.session_state.input_text.strip()
 
-        st.text_area(
-            "Paste raw text",
-            key="input_text",
-            placeholder="Paste meeting notes, standup updates, project discussions, or task/status updates here...",
-            label_visibility="visible",
-            on_change=clear_input_guard_message,
-        )
-
-        if st.session_state.show_input_guard:
-            render_input_guard_message()
-
-        action_col, sample_col = st.columns(2)
-        with sample_col:
-            st.button(
-                "Load Sample",
-                use_container_width=True,
-                on_click=load_sample_into_input,
-            )
-
-        with action_col:
-            if st.button("Extract Insights", type="primary", use_container_width=True):
-                cleaned_input = st.session_state.input_text.strip()
-
-                if not cleaned_input:
-                    st.session_state.show_error = True
-                    st.session_state.show_input_guard = False
-                    st.session_state.result = None
-                else:
-                    st.session_state.show_error = False
-                    with st.spinner("Extracting structured insights..."):
-                        result = extract_structured_insights(cleaned_input)
-                    st.session_state.result = result.model_dump()
-                    st.session_state.show_input_guard = (
-                        st.session_state.result.get("tags") == ["input-guidance"]
-                    )
-
-        if st.session_state.show_error:
-            st.warning("Add some input text or upload a .txt file before running extraction.")
-
-    with right_column:
-        if st.session_state.result is None:
-            render_section_intro(
-                "Structured Output",
-                "Review meeting insights",
-                "Your structured summary, key points, action items, priority, and tags will appear here for meeting notes and team updates.",
-            )
-            st.markdown(
-                """
-                <div class="empty-card">
-                    <div>
-                        <h3 style="margin: 0 0 0.8rem 0; color: #f8fbff;">Insights will appear here</h3>
-                        <p style="margin: 0;">
-                            Paste meeting notes, upload a team update, or load the sample to generate a polished structured summary.
-                        </p>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+        if not cleaned_input:
+            st.session_state.show_error = True
+            st.session_state.show_input_guard = False
+            st.session_state.result = None
+            st.session_state.retrieval_preview = []
         else:
-            render_section_intro(
-                "Structured Output",
-                "Review meeting insights",
-                "Your extracted result is organized into concise cards for fast scanning and easy download.",
+            st.session_state.show_error = False
+            source_type = "txt_file" if st.session_state.get("uploaded_file") else "manual"
+            memory_type = str(USE_CASE_OPTIONS[selected_use_case]["memory_type"])
+            st.session_state.retrieval_preview = retrieve_relevant_records(
+                cleaned_input,
+                k=5,
+                include_scores=True,
             )
-            if st.session_state.result.get("tags") == ["input-guidance"]:
-                st.markdown(
-                    """
-                    <div class="empty-card">
-                        <div>
-                            <h3 style="margin: 0 0 0.8rem 0; color: #f8fbff;">Waiting for meeting-focused input</h3>
-                            <p style="margin: 0;">
-                                Use the guidance on the left and submit meeting notes, standup updates, project discussions, or team status text.
-                            </p>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
+            with st.spinner("Processing input..."):
+                result = extract_structured_insights(
+                    cleaned_input,
+                    source_type=source_type,
+                    memory_type=memory_type,
                 )
+            st.session_state.result = result.model_dump()
+            st.session_state.show_input_guard = st.session_state.result.get("tags") == ["input-guidance"]
+            if st.session_state.show_input_guard:
+                st.session_state.retrieval_preview = []
+
+    if st.session_state.result is not None and not st.session_state.show_input_guard:
+        st.markdown("### Results")
+        with st.expander("Retrieved Context Used", expanded=False):
+            if not st.session_state.retrieval_preview:
+                st.write("No relevant past context used.")
             else:
-                render_output(st.session_state.result)
-                st.download_button(
-                    "Download JSON",
-                    data=json.dumps(st.session_state.result, indent=2),
-                    file_name="extracted_result.json",
-                    mime="application/json",
-                    use_container_width=True,
-                )
+                for item in st.session_state.retrieval_preview:
+                    record = item.get("record", {})
+                    title = str(record.get("title", "Untitled"))
+                    summary = str(record.get("summary", ""))
+                    short_summary = summary if len(summary) <= 140 else f"{summary[:137].rstrip()}..."
+                    score = float(item.get("final_score", 0.0))
+                    st.markdown(f"- Memory: {title}")
+                    st.markdown(f"  Score: {score:.2f}")
+                    st.markdown(f"  Summary: {short_summary or 'No summary available.'}")
+        render_retrieval_cards(st.session_state.retrieval_preview)
+        render_result_cards(st.session_state.result)
 
 
 if __name__ == "__main__":

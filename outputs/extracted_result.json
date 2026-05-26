@@ -1,1 +1,142 @@
-{"title":"Input Needs More Team Context","summary":"Please provide meeting notes, standup updates, project updates, or team discussion text so the extractor can identify meaningful insights and action items.","key_points":["This extractor is designed for meeting notes, team updates, and project discussions.","Short or non-work text does not provide enough context for useful extraction."],"action_items":[],"priority":"Low","tags":["input-guidance"]}
+[
+  {
+    "title": "Urgent Client Notification About API Delays",
+    "summary": "Backend API delays require proactive communication with the client, marked as urgent.",
+    "key_points": [
+      "Backend API delays are ongoing",
+      "Proactive client communication is necessary",
+      "The situation is urgent"
+    ],
+    "action_items": [
+      "Inform the client about the API issues proactively"
+    ],
+    "priority": "High",
+    "tags": [
+      "backend",
+      "api",
+      "urgent",
+      "client"
+    ],
+    "id": "24de4a04-1d6b-4b8b-ba69-5f7ccaa9e157",
+    "created_at": "2026-04-30T12:39:09.650632+00:00",
+    "updated_at": "2026-04-30T12:39:31.904277+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Backend API Delays Communication",
+    "summary": "There are ongoing backend API delays requiring proactive communication with the client due to their urgent nature.",
+    "key_points": [
+      "Backend API delays continue to affect operations",
+      "Proactive communication with the client is necessary",
+      "This situation is considered urgent"
+    ],
+    "action_items": [
+      "Inform the client about the API issues proactively"
+    ],
+    "priority": "High",
+    "tags": [
+      "backend",
+      "api",
+      "urgent",
+      "client"
+    ],
+    "id": "33956cba-098a-40f1-90b8-63025252213f",
+    "created_at": "2026-04-30T12:39:08.992967+00:00",
+    "updated_at": "2026-04-30T12:39:08.992967+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Team Sync on Onboarding and API Issues",
+    "summary": "Manasvi will prepare onboarding wireframes by Friday, and Revanth will address the API parsing issue. The demo next week necessitates high priority for these tasks.",
+    "key_points": [
+      "Manasvi is responsible for onboarding wireframes due by Friday",
+      "Revanth will fix the API parsing issue",
+      "Priority is high due to an upcoming demo next week"
+    ],
+    "action_items": [
+      "Manasvi to prepare onboarding wireframes by Friday",
+      "Revanth to fix the API parsing issue"
+    ],
+    "priority": "High",
+    "tags": [
+      "onboarding",
+      "api",
+      "demo",
+      "urgent"
+    ],
+    "id": "424f92eb-3eb9-4600-94e8-bee049069c69",
+    "created_at": "2026-04-30T12:35:18.724923+00:00",
+    "updated_at": "2026-04-30T12:35:18.724923+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Backend API Delays Meeting",
+    "summary": "Discussion about the current backend API delays and proactive communication with the client.",
+    "key_points": [
+      "API endpoints are unstable and causing integration failures",
+      "Rahul will fix the endpoints by Thursday",
+      "Need to inform the client proactively",
+      "Priority is high"
+    ],
+    "action_items": [
+      "Rahul to fix the endpoints by Thursday",
+      "Inform the client about the API issues proactively"
+    ],
+    "priority": "High",
+    "tags": [
+      "backend",
+      "api",
+      "urgent",
+      "client"
+    ],
+    "id": "37d07af0-1524-4695-9054-d1a13f97a15e",
+    "created_at": "2026-04-29T20:11:26.651171+00:00",
+    "updated_at": "2026-04-29T20:11:26.651171+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Input Needs More Team Context",
+    "summary": "Please provide meeting notes, standup updates, project updates, or team discussion text so the extractor can identify meaningful insights and action items.",
+    "key_points": [
+      "This extractor is designed for meeting notes, team updates, and project discussions.",
+      "Short or non-work text does not provide enough context for useful extraction."
+    ],
+    "action_items": [],
+    "priority": "Low",
+    "tags": [
+      "input-guidance"
+    ],
+    "id": "cb7443d3-39c6-4226-8bf1-b2dbe2adf4c1",
+    "created_at": "2026-04-29T17:51:07.380823+00:00",
+    "updated_at": "2026-04-29T17:51:07.380823+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  },
+  {
+    "title": "Weekly Engineering Standup",
+    "summary": "Backend blockers were discussed and follow-ups were assigned.",
+    "key_points": [
+      "API refactor is blocked by auth changes.",
+      "Frontend QA starts tomorrow."
+    ],
+    "action_items": [
+      "Revanth to finish auth cleanup",
+      "Manasvi to prepare launch notes"
+    ],
+    "priority": "High",
+    "tags": [
+      "standup",
+      "backend",
+      "launch"
+    ],
+    "id": "f8c87e81-72c8-41aa-8280-13b89dd5affe",
+    "created_at": "2026-04-29T17:51:07.380300+00:00",
+    "updated_at": "2026-04-29T17:51:07.380300+00:00",
+    "source_type": "manual",
+    "memory_type": "meeting"
+  }
+]
